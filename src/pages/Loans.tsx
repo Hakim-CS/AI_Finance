@@ -27,7 +27,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { LoanFormDialog } from "@/components/loans/loanFormDialog";
+import { LoanFormDialog } from "@/components/loans/LoanFormDialog";
 import { useLoans, type Loan } from "@/context/LoansContext";
 import { usePreferences } from "@/context/PreferencesContext";
 import { useToast } from "@/hooks/use-toast";
