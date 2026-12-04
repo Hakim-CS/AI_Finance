@@ -1,0 +1,33 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Line-ending policy: LF in the repository and on checkout, on every OS.
+#
+# Why: this repo was cloned on Windows (core.autocrlf=true) and later moved into
+# WSL, so 118 files showed as "modified" even though only their line endings
+# differed (index = LF, working tree = CRLF). This rule makes Git normalize on
+# every add/checkout so that noise never comes back.
+# ─────────────────────────────────────────────────────────────────────────────
+* text=auto eol=lf
+
+# Windows-only scripts must keep CRLF
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+
+# Binary assets — never convert line endings or text-diff
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.ico    binary
+*.webp   binary
+*.pdf    binary
+*.docx   binary
+*.pkl    binary
+*.joblib binary
+*.webm   binary
+*.wav    binary
+*.mp3    binary
+*.m4a    binary
+
+# Collapse generated files in GitHub pull-request diffs
+package-lock.json linguist-generated=true

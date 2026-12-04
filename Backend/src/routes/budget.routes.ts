@@ -1,8 +1,7 @@
 import { Router } from 'express';
-import { exec } from 'child_process';
-import path from 'path';
 import { v4 as uuidv4 } from 'uuid';
 import { pool } from '../config/database';
+import { runPythonScript } from '../lib/python';
 import { protect } from '../middleware/auth';
 
 export const budgetRoutes = Router();
@@ -86,8 +85,7 @@ budgetRoutes.get('/budget/optimize', protect, async (req, res) => {
 
     // 3. If user has spending history, use the ML model; otherwise use proportional defaults
     if (hasHistory) {
-      // Call the v2 prediction script with 11 arguments
-      const scriptPath = path.join(__dirname, '../../../AI/predict_v2.py');
+      // predict_v2.py takes these 11 positional arguments, in this order
       const args = [
         userIncome,
         currentMonth,
@@ -100,40 +98,42 @@ budgetRoutes.get('/budget/optimize', protect, async (req, res) => {
         prevSpending.travel,
         prevSpending.other,
         prevTotal,
-      ].join(' ');
+      ].map(String);
 
-      exec(`python "${scriptPath}" ${args}`, { cwd: path.join(__dirname, '../../../AI') }, (error, stdout, stderr) => {
-        if (error) {
-          console.error(`[AI Optimizer v2] Exec error: ${error}`);
+      let stdout: string;
+      try {
+        stdout = await runPythonScript('predict_v2.py', args, { timeoutMs: 30_000 });
+      } catch (error) {
+        console.error('[AI Optimizer v2] Prediction failed:', error instanceof Error ? error.message : error);
+        return res.status(500).json({ message: "AI Optimization failed" });
+      }
+
+      try {
+        const predictions: Record<string, number> = JSON.parse(stdout);
+
+        if (predictions.error) {
+          // The script's own error stays in the server log; clients get a generic message
+          console.error(`[AI Optimizer v2] Python error: ${predictions.error}`);
           return res.status(500).json({ message: "AI Optimization failed" });
         }
 
-        try {
-          const predictions: Record<string, number> = JSON.parse(stdout);
-
-          if (predictions.error) {
-            console.error(`[AI Optimizer v2] Python error: ${predictions.error}`);
-            return res.status(500).json({ message: predictions.error });
+        // Scale to fit within budget ceiling
+        const rawTotal = Object.values(predictions).reduce((s, v) => s + v, 0);
+        if (rawTotal > 0) {
+          const scale = budgetCeiling / rawTotal;
+          for (const key of Object.keys(predictions)) {
+            predictions[key] = Math.round(predictions[key] * scale);
           }
-
-          // Scale to fit within budget ceiling
-          const rawTotal = Object.values(predictions).reduce((s, v) => s + v, 0);
-          if (rawTotal > 0) {
-            const scale = budgetCeiling / rawTotal;
-            for (const key of Object.keys(predictions)) {
-              predictions[key] = Math.round(predictions[key] * scale);
-            }
-          }
-
-          const finalTotal = Object.values(predictions).reduce((s, v) => s + v, 0);
-          console.log(`[AI Optimizer v2] ML prediction total: ${finalTotal} (ceiling: ${budgetCeiling})`);
-
-          res.json(predictions);
-        } catch (e) {
-          console.error(`[AI Optimizer v2] Parse error:`, e);
-          res.status(500).json({ message: "Failed to parse AI result" });
         }
-      });
+
+        const finalTotal = Object.values(predictions).reduce((s, v) => s + v, 0);
+        console.log(`[AI Optimizer v2] ML prediction total: ${finalTotal} (ceiling: ${budgetCeiling})`);
+
+        res.json(predictions);
+      } catch (e) {
+        console.error(`[AI Optimizer v2] Parse error:`, e);
+        res.status(500).json({ message: "Failed to parse AI result" });
+      }
     } else {
       // No spending history — use sensible proportional defaults
       const DEFAULT_ALLOCATIONS: Record<string, number> = {

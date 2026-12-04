@@ -31,52 +31,6 @@ export interface DebtCalculation {
   amount: number;
 }
 
-export const mockMembers: GroupMember[] = [
-  { id: "user-1", name: "You", email: "you@example.com" },
-  { id: "user-2", name: "Alex Chen", email: "alex@example.com" },
-  { id: "user-3", name: "Sarah Miller", email: "sarah@example.com" },
-  { id: "user-4", name: "Mike Johnson", email: "mike@example.com" },
-  { id: "user-5", name: "Emma Wilson", email: "emma@example.com" },
-];
-
-export const mockGroups: Group[] = [
-  {
-    id: "group-1",
-    name: "Roommates",
-    description: "Monthly apartment expenses",
-    members: [mockMembers[0], mockMembers[1], mockMembers[2]],
-    expenses: [
-      { id: "exp-1", description: "Electricity Bill", amount: 120, paidBy: "user-1", splitBetween: ["user-1", "user-2", "user-3"], date: "2024-12-10", category: "utilities" },
-      { id: "exp-2", description: "Internet", amount: 60, paidBy: "user-2", splitBetween: ["user-1", "user-2", "user-3"], date: "2024-12-08", category: "utilities" },
-      { id: "exp-3", description: "Groceries", amount: 85, paidBy: "user-3", splitBetween: ["user-1", "user-2", "user-3"], date: "2024-12-05", category: "food" },
-    ],
-    createdAt: "2024-01-15",
-  },
-  {
-    id: "group-2",
-    name: "Weekend Trip",
-    description: "Beach vacation expenses",
-    members: [mockMembers[0], mockMembers[3], mockMembers[4]],
-    expenses: [
-      { id: "exp-4", description: "Hotel Booking", amount: 450, paidBy: "user-4", splitBetween: ["user-1", "user-4", "user-5"], date: "2024-12-01", category: "travel" },
-      { id: "exp-5", description: "Gas", amount: 80, paidBy: "user-1", splitBetween: ["user-1", "user-4", "user-5"], date: "2024-12-02", category: "transport" },
-      { id: "exp-6", description: "Dinner", amount: 120, paidBy: "user-5", splitBetween: ["user-1", "user-4", "user-5"], date: "2024-12-02", category: "food" },
-    ],
-    createdAt: "2024-11-20",
-  },
-  {
-    id: "group-3",
-    name: "Office Lunch Club",
-    description: "Weekly team lunches",
-    members: [mockMembers[0], mockMembers[1], mockMembers[3], mockMembers[4]],
-    expenses: [
-      { id: "exp-7", description: "Pizza Friday", amount: 65, paidBy: "user-1", splitBetween: ["user-1", "user-2", "user-4", "user-5"], date: "2024-12-06", category: "food" },
-      { id: "exp-8", description: "Sushi Lunch", amount: 95, paidBy: "user-5", splitBetween: ["user-1", "user-2", "user-4", "user-5"], date: "2024-12-09", category: "food" },
-    ],
-    createdAt: "2024-10-01",
-  },
-];
-
 export function calculateDebts(group: Group): DebtCalculation[] {
   const balances: Record<string, number> = {};
   

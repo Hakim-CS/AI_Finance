@@ -44,7 +44,8 @@ Backend/uploads/**
 .env.local
 .env.*.local
 
-docs
+# Private thesis material only — engineering docs in docs/ ARE tracked
+docs/thesis/
 .pdf
 project_context.md
 thesis_context.md
