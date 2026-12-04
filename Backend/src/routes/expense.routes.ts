@@ -1,34 +1,11 @@
 import { Router } from 'express';
 import { v4 as uuidv4 } from 'uuid';
-import { exec } from 'child_process';
-import path from 'path';
 import fs from 'fs';
-import multer from 'multer';
 import { pool } from '../config/database';
+import { runPythonScript } from '../lib/python';
 import { protect } from '../middleware/auth';
+import { uploadAudio } from '../middleware/upload';
 import { forecastModelCache, parseVoiceTranscript, parseReceiptText } from '../services/ai.service';
-
-// ── Audio upload config for voice transcription ─────────────────────────────
-const AUDIO_DIR = path.join(__dirname, '..', '..', 'uploads', 'audio');
-if (!fs.existsSync(AUDIO_DIR)) fs.mkdirSync(AUDIO_DIR, { recursive: true });
-
-const audioStorage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, AUDIO_DIR),
-  filename: (_req, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase() || '.webm';
-    cb(null, `voice_${Date.now()}${ext}`);
-  },
-});
-
-const uploadAudio = multer({
-  storage: audioStorage,
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB max
-  fileFilter: (_req, file, cb) => {
-    const allowed = ['audio/webm', 'audio/wav', 'audio/mpeg', 'audio/mp4', 'audio/ogg', 'audio/x-m4a', 'video/webm'];
-    if (allowed.includes(file.mimetype)) cb(null, true);
-    else cb(new Error('Only audio files are allowed') as any, false);
-  },
-});
 
 export const expenseRoutes = Router();
 
@@ -136,57 +113,46 @@ expenseRoutes.delete('/expenses/:id', protect, async (req, res) => {
 // (OpenAI open-source, runs locally), then pipes the transcript through
 // the existing NLP parser for amount extraction + category classification.
 
+// Whisper language codes the app supports; anything else means auto-detect.
+const WHISPER_LANGUAGES = new Set(['en', 'tr', 'de']);
+
 expenseRoutes.post('/expenses/transcribe-voice', protect, uploadAudio.single('audio'), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ message: 'No audio file provided' });
   }
 
   const audioPath = req.file.path;
-  const language = (req.body?.language as string) || '';
+  const language: unknown = req.body?.language;
+  const whisperLang = typeof language === 'string' && WHISPER_LANGUAGES.has(language) ? language : undefined;
 
-  // Map frontend language codes to Whisper language codes
-  const langMap: Record<string, string> = { en: 'en', tr: 'tr', de: 'de' };
-  const whisperLang = langMap[language] || '';
+  console.log(`[Whisper] Transcribing ${req.file.filename} (lang: ${whisperLang ?? 'auto'})`);
 
-  const scriptPath = path.join(__dirname, '../../../AI/transcribe.py');
-  const langArg = whisperLang ? ` ${whisperLang}` : '';
-  const cmd = `python "${scriptPath}" "${audioPath}"${langArg}`;
+  try {
+    const stdout = await runPythonScript('transcribe.py', whisperLang ? [audioPath, whisperLang] : [audioPath]);
+    const whisperResult = JSON.parse(stdout);
 
-  console.log(`[Whisper] Transcribing: ${req.file.filename} (lang: ${whisperLang || 'auto'})`);
-
-  exec(cmd, { cwd: path.join(__dirname, '../../../AI'), timeout: 60000 }, (error, stdout, stderr) => {
-    // Clean up audio file after processing
-    try { fs.unlinkSync(audioPath); } catch (_) {}
-
-    if (error) {
-      console.error(`[Whisper] Exec error: ${error.message}`);
-      return res.status(500).json({ message: 'Transcription failed', details: error.message });
+    if (whisperResult.error) {
+      console.error(`[Whisper] Script error: ${whisperResult.error}`);
+      return res.status(500).json({ message: 'Transcription failed' });
     }
 
-    try {
-      const whisperResult = JSON.parse(stdout);
+    // Pass transcript through existing NLP parser. Never log the transcript: it is the user's spoken financial data.
+    const parsed = parseVoiceTranscript(whisperResult.text);
 
-      if (whisperResult.error) {
-        console.error(`[Whisper] Python error: ${whisperResult.error}`);
-        return res.status(500).json({ message: whisperResult.error });
-      }
-
-      console.log(`[Whisper] Transcript: "${whisperResult.text}" (lang: ${whisperResult.language}, model: ${whisperResult.model})`);
-
-      // Pass transcript through existing NLP parser
-      const parsed = parseVoiceTranscript(whisperResult.text);
-
-      res.json({
-        ...parsed,
-        transcript: whisperResult.text,
-        whisperLanguage: whisperResult.language,
-        whisperModel: whisperResult.model,
-      });
-    } catch (e: any) {
-      console.error(`[Whisper] Parse error:`, e);
-      res.status(500).json({ message: 'Failed to parse transcription result' });
-    }
-  });
+    res.json({
+      ...parsed,
+      transcript: whisperResult.text,
+      whisperLanguage: whisperResult.language,
+      whisperModel: whisperResult.model,
+    });
+  } catch (error) {
+    // The script failed to start, exited non-zero or timed out, or printed something that isn't JSON
+    console.error('[Whisper] Transcription failed:', error instanceof Error ? error.message : error);
+    res.status(500).json({ message: 'Transcription failed' });
+  } finally {
+    // The recording is only needed for this request
+    fs.promises.unlink(audioPath).catch(() => {});
+  }
 });
 
 // ── POST /expenses/parse-voice (text-only fallback) ─────────────────────────
