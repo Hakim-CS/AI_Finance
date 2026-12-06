@@ -116,7 +116,7 @@ Sizes: **S** ≈ a few focused sessions · **M** ≈ 1–2 weeks part-time · **
 Start the test harness here so every fix ships with a test.
 
 ### Phase 2 — Backend architecture
-- Monorepo (ADR-0001) and data access/migrations (ADR-0002).
+- Monorepo (ADR-0001) and a typed query layer (ADR-0010) over the SQL migrations of ADR-0002.
 - Layering (ARCH-01).
 - Money and currency model (ADR-0004, BUG-06); time zones (BUG-09).
 - Group split snapshots (BUG-03); period budgets (BUG-10).
@@ -167,7 +167,7 @@ Start the test harness here so every fix ships with a test.
 ## Library candidates
 These are named so the plan is concrete. Each is confirmed (current docs checked) in an ADR before adoption.
 - **API:** zod (validation), pino (logging), helmet (security headers), express-rate-limit, an OpenAPI generator.
-- **Data:** Drizzle, Kysely + node-pg-migrate, or Prisma. Decided in ADR-0002.
+- **Data:** migrations with node-pg-migrate (adopted, ADR-0002); query layer Kysely or Drizzle, decided in ADR-0010.
 - **Tests:** Vitest (adopted for the API, ADR-0008), supertest, Testcontainers, Playwright, pytest.
 - **ML:** FastAPI + pydantic, scikit-learn, statsmodels (ETS baselines), faster-whisper or openai-whisper.
 

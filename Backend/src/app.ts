@@ -1,7 +1,6 @@
 import express from 'express';
 import dotenv from 'dotenv';
 import cors from 'cors';
-import { initDatabase } from './config/database';
 import { AVATARS_DIR } from './middleware/upload';
 import { authRoutes } from './routes/auth.routes';
 import { preferencesRoutes } from './routes/preferences.routes';
@@ -38,9 +37,6 @@ app.use((req, res, next) => {
   });
   next();
 });
-
-// ── Initialize database ────────────────────────────────────────────────────
-initDatabase().catch(err => console.error('DB Connection Error:', err.message));
 
 // ── Mount route modules ────────────────────────────────────────────────────
 app.use(authRoutes);

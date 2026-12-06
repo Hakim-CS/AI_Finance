@@ -1,5 +1,5 @@
 {
   // Production build: same options as tsconfig.json (which also type-checks the tests), minus the tests
   "extends": "./tsconfig.json",
-  "exclude": ["node_modules", "dist", "src/**/*.test.ts"]
+  "exclude": ["node_modules", "dist", "src/**/*.test.ts", "src/test/**"]
 }
