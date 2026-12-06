@@ -43,10 +43,11 @@ Severity: 🔴 Critical (blocks running, or exploitable) · 🟠 High (wrong res
 
 ### 🔴 Critical
 
-#### RUN-01 — A fresh database cannot be bootstrapped
+#### ✅ RUN-01 — A fresh database cannot be bootstrapped
 - **Evidence:** There is no `CREATE TABLE "User"` anywhere in the repo. `initDatabase()` starts with `ALTER TABLE "User" …` (`Backend/src/config/database.ts:20`). On an empty database that statement throws, and the catch at `:128` logs it and skips **every** remaining `CREATE TABLE`. Git history shows `Backend/prisma.config.ts` was deleted; the `User` table came from Prisma migrations that no longer exist.
 - **Impact:** Nobody who clones the repo, including a reviewer or interviewer, can run it.
 - **Fix:** Versioned migrations that create the complete schema, including `User`, plus an idempotent seed with a demo user. Stop running DDL at app startup.
+- **Status:** ✅ Fixed 2026-12-06 on branch `feat/p0.5-migrations-seed` (commit pending). `Backend/migrations/0001_baseline-schema.sql` creates the whole schema, `User` included, applied with `npm run db:migrate` (node-pg-migrate, ADR-0002); `npm run db:seed` adds two demo accounts with a year of data; the API no longer runs DDL at startup. `src/db/migrations.test.ts` and `src/db/seed.test.ts` run against a real PostgreSQL 17 (Testcontainers). Verified end to end on an empty database: registration, demo login, and every main read endpoint.
 
 #### ✅ RUN-02 — The production build fails on Linux
 - **Evidence:** `src/pages/Loans.tsx:30` imports `@/components/loans/loanFormDialog`, but the file is `LoanFormDialog.tsx`. `npm run build` fails with `ENOENT` (verified). It only works on case-insensitive file systems (Windows, default macOS).
@@ -62,11 +63,11 @@ Severity: 🔴 Critical (blocks running, or exploitable) · 🟠 High (wrong res
 
 ### 🟠 High
 
-#### RUN-03 — Hardcoded `python`; unpinned Python environment
+#### ✅ RUN-03 — Hardcoded `python`; unpinned Python environment
 - **Evidence:** `expense.routes.ts:153` and `budget.routes.ts:105` call `python`. This dev machine, like many Linux distributions, only has `python3`. There is no `requirements.txt`/`pyproject.toml`. `budget_model_v2.pkl` is a scikit-learn pickle, which is tied to the library version that wrote it.
 - **Impact:** The budget optimizer and voice input fail, and model loading can break after any `pip install`.
 - **Fix:** A `PYTHON_BIN` setting (default `python3`), pinned requirements, and model metadata that records library versions. Then move to the ML service (ARCH-04).
-- **Status:** ✅ Fixed 2026-12-06 on branch `chore/p0.4-python-env` (commit pending). `PYTHON_BIN` (2026-12-04) plus a uv project in `AI/` (ADR-0009): `pyproject.toml` + a universal `uv.lock`, Python 3.12, `scikit-learn==1.6.1` (the version stamped in every estimator of the pickle; 1.9.1 can't load it, 1.7.2 loads it with a warning), Whisper as an opt-in `voice` extra on CPU-only PyTorch. `predict_v2.py` now refuses a pickle from another scikit-learn version (`AI/tests/test_predict_v2.py` fails against the old code). With the locked environment the committed model reproduces its documented test metrics exactly. Model metadata: scikit-learn's own version stamp is enforced, and `uv.lock` records the rest. A model card and versioned artifacts follow with the ML service (ARCH-04, Phase 4). Voice still needs the system `ffmpeg` binary.
+- **Status:** ✅ Fixed 2026-12-06 in commit `7a6816f` (PR #5). `PYTHON_BIN` (2026-12-04) plus a uv project in `AI/` (ADR-0009): `pyproject.toml` + a universal `uv.lock`, Python 3.12, `scikit-learn==1.6.1` (the version stamped in every estimator of the pickle; 1.9.1 can't load it, 1.7.2 loads it with a warning), Whisper as an opt-in `voice` extra on CPU-only PyTorch. `predict_v2.py` now refuses a pickle from another scikit-learn version (`AI/tests/test_predict_v2.py` fails against the old code). With the locked environment the committed model reproduces its documented test metrics exactly. Model metadata: scikit-learn's own version stamp is enforced, and `uv.lock` records the rest. A model card and versioned artifacts follow with the ML service (ARCH-04, Phase 4). Voice still needs the system `ffmpeg` binary.
 
 #### RUN-04 — Setup instructions are wrong and incomplete
 - **Evidence:** The README says the web app runs on port 5173, but `vite.config.ts:9` sets 8080. It says Node 18+, but `uuid@13` is ESM-only and Node 18 can't `require()` it (it works on Node 22). There is no Docker/Compose setup, no seed data, and no web `.env.example`.
@@ -107,6 +108,7 @@ Severity: 🔴 Critical (blocks running, or exploitable) · 🟠 High (wrong res
 - **Evidence:** `Budget."userId"` and `Group."createdBy"` reference `User` without `ON DELETE CASCADE` (`database.ts:25`, `:37`). So `DELETE FROM "User"` (`account.routes.ts:92`) fails for anyone who has budgets or created a group. The loop runs inside one `try`, so the first failure aborts deletion for every user after it, every hour.
 - **Impact:** "Deleted" accounts are never actually deleted, which breaks a privacy expectation, and nothing reports it.
 - **Fix:** Correct FK actions in migrations, handle errors per user, move the job to a worker (ARCH-05), and add a test.
+- **Status:** 🟡 Partly fixed 2026-12-06 (branch `feat/p0.5-migrations-seed`): every foreign key to `User` now has an `ON DELETE` action (`CASCADE` for user-owned rows, `SET NULL` for `Group."createdBy"`, so the group stays with its other members). The regression test in `src/db/migrations.test.ts` runs the purge job's `DELETE` for a user with budgets, a group, expenses, a loan and preferences; against the old schema the same statement fails with `Budget_userId_fkey`. Open: per-user error handling in the job, and moving it to a worker (ARCH-05).
 
 #### BUG-03 — Group splits are recomputed from *current* membership
 - **Evidence:** `group.routes.ts:40` sets `splitBetween` to all current members for every expense. `GET /expenses` divides by the current member count (`expense.routes.ts:56`).
@@ -221,10 +223,11 @@ Severity: 🔴 Critical (blocks running, or exploitable) · 🟠 High (wrong res
 #### ARCH-01 — No layering
 Route handlers mix HTTP, validation, SQL, business rules, and process spawning. Some routes are in the wrong module: `/categories` is in `auth.routes.ts:15`, `DELETE /expenses/all` is in `account.routes.ts`, and `/expenses/forecast` is in `ai.routes.ts:396`.
 
-#### ARCH-02 — Schema managed by startup DDL
+#### ✅ ARCH-02 — Schema managed by startup DDL
 - Idempotent `CREATE`/`ALTER` statements run at boot with errors swallowed, and the server starts even if DB init fails (`app.ts:43`).
 - `Expense.categoryId` and `Budget.categoryId` have no FK to `Category`.
 - `Expense.amount` is nullable, `Budget.id` has no default, and timestamp types are mixed.
+- **Status:** ✅ Fixed 2026-12-06 (branch `feat/p0.5-migrations-seed`, ADR-0002): no DDL at startup; versioned migrations; foreign keys from `Expense`/`Budget` to `Category`; `NOT NULL` and `CHECK` constraints matching the web client's rules; UUID defaults; event timestamps are `TIMESTAMPTZ`. The one remaining `TIMESTAMP`, `Expense.date`, is a calendar-date question and moves with BUG-09.
 
 #### ARCH-03 — No validation or error-handling layer
 The API has no request schema validation, so malformed bodies become 500s. There is no central error middleware and no JSON 404.

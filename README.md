@@ -233,7 +233,20 @@ cp Backend/.env.example Backend/.env
 
 Edit `Backend/.env` with your database credentials and a JWT secret, and set `PYTHON_BIN` to the absolute path of `AI/.venv/bin/python`. See [`.env.example`](Backend/.env.example) for all options.
 
-### 3. Run
+### 3. Create the schema and demo data
+
+```bash
+cd Backend
+npm run db:migrate   # versioned SQL migrations in Backend/migrations (ADR-0002)
+npm run db:seed      # optional: demo accounts with a year of data; safe to re-run
+cd ..
+```
+
+Demo login: `demo@example.com` / `demo1234` (a second member of the shared group: `sam@example.com`, same password).
+
+A database created by an older version of the API (which built the schema at startup) can't be migrated: drop and recreate it first.
+
+### 4. Run
 
 ```bash
 # Terminal 1 — Backend (port 5001)
@@ -245,7 +258,7 @@ npm run dev
 
 Open `http://localhost:5173` in your browser.
 
-### 4. (Optional) Retrain the ML model
+### 5. (Optional) Retrain the ML model
 
 ```bash
 cd AI

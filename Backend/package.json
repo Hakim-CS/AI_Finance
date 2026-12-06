@@ -10,6 +10,10 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/app.js",
     "dev": "ts-node-dev --respawn --transpile-only src/app.ts",
+    "db:migrate": "node-pg-migrate up",
+    "db:migrate:down": "node-pg-migrate down",
+    "db:migrate:create": "node-pg-migrate create --migration-file-language sql --migration-filename-format index",
+    "db:seed": "ts-node-dev --transpile-only src/db/seed.ts",
     "clean": "rm -rf dist"
   },
   "keywords": [],
@@ -25,10 +29,12 @@
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.1.1",
+    "node-pg-migrate": "^9.0.1",
     "pg": "^8.18.0",
     "uuid": "^13.0.0"
   },
   "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.2",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",

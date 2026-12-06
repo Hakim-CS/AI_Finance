@@ -13,7 +13,8 @@ Mark resolved findings ✅ in `docs/AUDIT.md` with the commit/PR — never delet
 
 ## Layout (current — the target monorepo layout is in docs/ROADMAP.md)
 - `src/` — React 18 SPA (Vite, TS, Tailwind). `src/components/ui/` is generated shadcn/ui — don't hand-edit.
-- `Backend/src/` — Express 5 API (TS, raw `pg`). `routes/` currently mix HTTP + SQL + logic (to be layered).
+- `Backend/src/` — Express 5 API (TS, raw `pg`). `routes/` currently mix HTTP + SQL + logic (to be layered). `db/seed.ts` is the demo seed; `test/` holds test helpers (not built).
+- `Backend/migrations/` — versioned SQL migrations (node-pg-migrate, ADR-0002); the schema's single source of truth.
 - `AI/` — Python: `predict_v2.py` (GBM inference), `transcribe.py` (Whisper), `train_model_v2.py`, `generate_training_data.py`.
 - `docs/` — engineering docs + ADRs (`docs/adr/`). `docs/thesis/` is git-ignored for private thesis files.
 
@@ -24,7 +25,8 @@ Mark resolved findings ✅ in `docs/AUDIT.md` with the commit/PR — never delet
 | Web dev server → http://localhost:8080 | `npm run dev` |
 | Web typecheck / lint / build | `npx tsc --noEmit -p tsconfig.app.json` · `npm run lint` · `npm run build` |
 | API dev server → port 5001 | `cd Backend && npm run dev` |
-| API typecheck / tests / build | `cd Backend && npm run typecheck` · `npm test` (Vitest; `npm run test:watch`) · `npm run build` |
+| API typecheck / tests / build | `cd Backend && npm run typecheck` · `npm test` (Vitest; `npm run test:watch`; `src/db/*.test.ts` need Docker) · `npm run build` |
+| Database | `cd Backend && npm run db:migrate` · `npm run db:seed` (demo: `demo@example.com` / `demo1234`) · new migration: `npm run db:migrate:create -- <name>` |
 | Python env (uv, Python 3.12) | `cd AI && uv sync` (add `--extra voice` for Whisper) |
 | Python tests | `cd AI && uv run pytest` |
 | Retrain model | `cd AI && uv run python generate_training_data.py && uv run python train_model_v2.py` |
@@ -37,13 +39,12 @@ Mark resolved findings ✅ in `docs/AUDIT.md` with the commit/PR — never delet
 - Line endings are LF, enforced by `.gitattributes`.
 
 ## Known blockers (until Phase 0 is done — see PROGRESS.md)
-- A fresh DB can't bootstrap: no `CREATE TABLE "User"` anywhere (RUN-01).
 - Voice input needs the system `ffmpeg` binary, which isn't installed here (`sudo apt install ffmpeg`).
-- `docker` isn't reachable in this WSL distro until Docker Desktop's WSL integration is enabled for it (blocks P0.5/P0.6 verification).
 
 ## Engineering rules
 - **No shell strings.** Never `exec()` with interpolated input. Run Python only through `runPythonScript()` (`Backend/src/lib/python.ts`), or `execFile`/`spawn` with an argument array (or the ML HTTP service once it exists).
 - **Uploads** go through `createUpload()` (`Backend/src/middleware/upload.ts`): the server picks the name and the extension from a MIME allow-list. Never use the client's filename.
+- **Schema** changes only through a new file in `Backend/migrations/` (`npm run db:migrate:create`); never edit an applied migration, and the API never runs DDL. Each schema fix gets a test in `src/db/migrations.test.ts`.
 - **SQL** is always parameterized. Transactions use one client: `pool.connect()` → `BEGIN` … `COMMIT`/`ROLLBACK` → `release()` in `finally`. Never `pool.query('BEGIN')`.
 - **Authorization:** filter user-owned rows by `userId`; every group-scoped read/write verifies membership.
 - **Validation** at the route boundary (zod once introduced); invalid input → 400, never 500.
