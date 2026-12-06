@@ -32,11 +32,31 @@ Date   : May 2026
 import sys
 import json
 import os
+import warnings
 import joblib
 import pandas as pd
+from sklearn.exceptions import InconsistentVersionWarning
 
 CATEGORIES = ["food", "transport", "shopping", "entertainment",
               "utilities", "health", "travel", "other"]
+
+MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "budget_model_v2.pkl")
+
+
+def load_model(path=MODEL_PATH):
+    """
+    Load the model bundle written by train_model_v2.py.
+
+    Unpickling runs code from the file, so only the trusted artifact committed
+    next to this script is loaded, never a user-supplied file. A pickle is tied to
+    the scikit-learn version that wrote it: a different version raises
+    InconsistentVersionWarning here instead of predicting with a model it may
+    misread. The pinned version is in pyproject.toml.
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", InconsistentVersionWarning)
+        return joblib.load(path)
+
 
 def main():
     try:
@@ -59,9 +79,7 @@ def main():
         prev_other       = float(sys.argv[10])
         prev_total       = float(sys.argv[11])
 
-        # Load the trained model
-        model_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "budget_model_v2.pkl")
-        model_data = joblib.load(model_path)
+        model_data = load_model()
 
         models       = model_data["models"]
         feature_cols = model_data["feature_cols"]

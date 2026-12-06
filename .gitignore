@@ -31,6 +31,11 @@ dist-ssr
 # Test coverage
 coverage
 
+# Python (environment: AI/pyproject.toml + uv.lock)
+.venv/
+__pycache__/
+.pytest_cache/
+
 # Project-git specific docs (kept local only)
 Project_Introduction.md
 Thesis.pdf

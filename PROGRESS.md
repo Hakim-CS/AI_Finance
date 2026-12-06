@@ -3,30 +3,30 @@
 > Living tracker. Update at the end of every session: tick tasks, add a session-log entry, set "Next".
 > Plan: [`docs/ROADMAP.md`](docs/ROADMAP.md) · Findings: [`docs/AUDIT.md`](docs/AUDIT.md) · Decisions: [`docs/adr/`](docs/adr/README.md)
 
-**Last updated:** 2026-12-05 · **Current phase:** 0 — Stabilize (3 of 12 done) · **Branch:** `chore/phase-0-stabilize` (pushed to GitHub; not merged into `main` yet)
+**Last updated:** 2026-12-06 · **Current phase:** 0 — Stabilize (4 of 12 done) · **Branch:** `chore/p0.4-python-env` (local, uncommitted; P0.1–P0.3 are in `main` via PR #4)
 **Aim:** backend and junior ML/AI engineering roles; finish with a deployed live demo (owner, 2026-12-04).
 
 ## Health snapshot
 
-| Check | Baseline (2026-12-04) | Now (Session 2) | Target |
+| Check | Baseline (2026-12-04) | Now (Session 4) | Target |
 |---|---|---|---|
 | `npm run build` on Linux | ❌ fails — import casing (RUN-02) | ✅ passes | ✅ |
 | Web typecheck (current loose config) | ❌ 2 errors | ✅ 0 | ✅ 0 with `strict: true` |
 | Web typecheck under full `strict` | 8 errors | 4 | 0 |
 | API typecheck (`strict`) | ✅ 0 errors | ✅ 0 (now includes tests) | ✅ |
 | ESLint | ❌ 110 problems (94 errors, 16 warnings; 85 are `no-explicit-any`) | 106 (90 errors, 16 warnings) | 0 |
-| Automated tests | ❌ none | API: 11 (Vitest) · web: none | unit + integration + E2E + ML |
+| Automated tests | ❌ none | API: 11 (Vitest) · ML: 2 (pytest) · web: none | unit + integration + E2E + ML |
 | `npm audit --omit=dev` | ❌ web 17 (1 critical, 8 high) · API 7 (1 critical, 4 high) | API 7 (unchanged) · web not re-run | 0 high/critical |
 | Fresh-DB bootstrap | ❌ `User` table never created (RUN-01) | ❌ unchanged | `docker compose up` works |
-| Python ML environment | — | ❌ `predict_v2.py`: `No module named 'joblib'`; Whisper not installed | pinned requirements, works in Docker |
-| CI / Docker | ❌ none / none | ❌ unchanged | GitHub Actions + Compose |
+| Python ML environment | — | ✅ uv + `uv.lock`, Python 3.12, scikit-learn 1.6.1: the model loads and reproduces its documented metrics · voice: Whisper installs and runs on CPU; `ffmpeg` missing on this machine | pinned requirements, works in Docker |
+| CI / Docker | ❌ none / none | ❌ unchanged; `docker` not reachable in WSL (Docker Desktop integration off) | GitHub Actions + Compose |
 | Git working tree | ✅ clean via `.gitattributes` (was 118 CRLF-only files) | ✅ | ✅ |
 
 ## Phase 0 — Stabilize: runs anywhere, no RCE, no false claims
 - [x] P0.1 Fix import casing in `src/pages/Loans.tsx:30`; confirm `npm run build` on Linux (RUN-02) — Session 2, `54bd91d`
 - [x] P0.2 Delete dead `src/data/mockData.ts` (+ unused mocks) so the web typecheck is green (ARCH-07) — Session 2, `80cac2e`
 - [x] P0.3 Patch shell injection: server-generated filenames + `execFile` argument arrays at both `exec` sites, with regression tests (SEC-01) — Session 2, `fdc0286`
-- [ ] P0.4 Python environment (RUN-03): ✅ `PYTHON_BIN` (default `python3`) · ☐ pinned `AI/requirements.txt` in `AI/.venv` that loads `budget_model_v2.pkl` — `predict_v2.py` needs joblib, pandas, scikit-learn; `transcribe.py` needs openai-whisper plus the system `ffmpeg` binary
+- [x] P0.4 Python environment (RUN-03): `PYTHON_BIN` + a uv project in `AI/` (`pyproject.toml`, `uv.lock`, Python 3.12, `scikit-learn==1.6.1`, Whisper as the `voice` extra on CPU-only PyTorch); `predict_v2.py` refuses a mismatched scikit-learn; pytest — Session 4, branch `chore/p0.4-python-env` (ADR-0009). Voice still needs the system `ffmpeg`
 - [ ] P0.5 Baseline migration: full schema incl. `User`, correct FK actions; idempotent seed (categories + demo user with 12 months of data). Starts from an empty schema — existing data is disposable (RUN-01, BUG-02)
 - [ ] P0.6 `docker-compose.yml` (postgres, api, web) + web `.env.example` (`VITE_API_URL`) (RUN-04)
 - [ ] P0.7 `useExpenses` → `API_BASE`; clear the React Query cache on login/logout (BUG-04)
@@ -116,10 +116,12 @@
 | — | Finish with a deployed live demo; keep everything container-ready from Phase 0 | Owner, 2026-12-04 |
 | — | Deploy later, on a free hosting service: the public demo must fit free-tier limits (voice input may be off there) | Owner, 2026-12-04 |
 | [0008](docs/adr/0008-test-runner-vitest.md) | Vitest as the test runner (API now, web later) | Accepted |
+| [0009](docs/adr/0009-python-environment-uv.md) | Python environment: a uv project (`pyproject.toml` + `uv.lock`) instead of a hand-pinned `requirements.txt` | Accepted |
 
 ## Open questions for the owner
 1. Keep the "Aura Finance" name and EN/TR/DE as first-class languages?
 2. Roughly how many hours per week can you put in? (Used to size phases.)
+3. Commit `26cf963` added `CLAUDE.md` and `Proress.md` to `.gitignore`. Both files are already tracked, so the ignore has no effect, and `Proress.md` looks like a typo for `PROGRESS.md`. Should they leave the repository (`git rm --cached`, keeping the local copies)? `docs/ROADMAP.md` and `docs/AUDIT.md` link to `PROGRESS.md`, so those links would break on GitHub.
 
 ## Notes
 - Optional tidy-up: the remaining CRLF files are still CRLF on disk (Git treats them as clean). To rewrite them as LF:
@@ -145,6 +147,30 @@
   - Topics: `personal-finance` `expense-tracker` `budgeting` `expense-splitting` `fintech` `machine-learning` `scikit-learn` `python` `speech-to-text` `whisper` `ocr` `nodejs` `express` `typescript` `postgresql` `rest-api` `react` `tailwindcss` `i18n` `full-stack`
 
 ## Session log
+
+### 2026-12-06 — Session 4: P0.4 Python environment
+**Owner asked:** "continue with the development". PR #4 had merged P0.1–P0.3 into `main` with a merge commit, so the hashes `docs/AUDIT.md` cites still hold.
+
+**Found**
+- The pickle was written by scikit-learn **1.6.1** (the `_sklearn_version` stamp in every estimator) with NumPy 2.x (it references `numpy._core`). scikit-learn 1.9.1 can't load it at all (`No module named '_loss'`); 1.7.2 loads it with only a warning.
+- scikit-learn 1.6.1 has no wheels for Python 3.14, the system `python3`. The machine has no `pip`/`ensurepip`, but has `uv` 0.13.12. No `ffmpeg`; `docker` isn't reachable (Docker Desktop's WSL integration is off).
+
+**Did** (branch `chore/p0.4-python-env`, nothing committed)
+- `AI/` is a uv project (ADR-0009): `pyproject.toml`, a universal `uv.lock` (40 packages, hashes), `.python-version` 3.12. Core: `scikit-learn==1.6.1`, NumPy 2.x, pandas `<3`, joblib. `voice` extra: openai-whisper 20250625 + torch 2.15.0+cpu from the PyTorch CPU index; `triton` (286 MB GPU compiler, used by Whisper only for CUDA) excluded. `dev` group: pytest.
+- `predict_v2.py`: `load_model()` turns scikit-learn's `InconsistentVersionWarning` into an error, so a mismatched install fails (logged by `budget.routes.ts`, generic 500 to clients) instead of predicting silently.
+- `AI/tests/test_predict_v2.py`: the version guard, plus a subprocess smoke test of the script with the committed model.
+- README (Python lines only), `Backend/.env.example` (`PYTHON_BIN` → `AI/.venv/bin/python`), `CLAUDE.md` (commands, environment, blockers, a scikit-learn pin rule), `.gitignore` (`.venv/`, `__pycache__/`, `.pytest_cache/`), RUN-03 ✅ in `docs/AUDIT.md`.
+
+**Verified**
+- With the locked environment (NumPy 2.5.5, SciPy 1.18.1) the committed model reproduces its documented test metrics exactly: MAE 90.98, R² 0.94 on the 2025 split, using `train_model_v2.py`'s own functions.
+- TDD: the version test failed against the unguarded loader (`DID NOT RAISE`; scikit-learn only warned), then passed. Under a real scikit-learn 1.7.2 the script now returns `{"error": "Trying to unpickle estimator … from version 1.6.1 when using version 1.7.2 …"}`.
+- `predict_v2.py` through the compiled `runPythonScript()` with `PYTHON_BIN=AI/.venv/bin/python` returns all 8 categories.
+- A fresh copy of `AI/` (only the files git would commit) → `uv sync --frozen` → `uv run pytest`: 2 passed. API: typecheck 0, 11/11 tests, build ✅.
+- Whisper `base` transcribes on CPU (8.9 s including the 139 MB model download) without importing triton. Sizes: core venv 256 MB; with voice 1.3 GB.
+
+**Not verified:** voice end to end. `transcribe.py` stops at `No such file or directory: 'ffmpeg'` (exit 1, JSON error) because `ffmpeg` isn't installed here. Web build and ESLint weren't re-run (nothing in `src/` changed).
+
+**Next:** commit this branch and open a PR (owner) → enable Docker Desktop's WSL integration for this distro, and optionally `sudo apt install ffmpeg` (owner) → P0.5 + P0.6 (baseline migration + seed + Compose, from an empty schema; the API image needs `uv` and `ffmpeg`).
 
 ### 2026-12-05 — Session 3: Phase 0 work committed and pushed
 **Owner asked:** "commit and push all the changes to github".

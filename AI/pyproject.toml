@@ -1,0 +1,50 @@
+# Python environment for the scripts in AI/ (ADR-0009).
+#   uv sync                  # budget model: predict_v2.py, train_model_v2.py
+#   uv sync --extra voice    # + Whisper for transcribe.py (also needs the system ffmpeg binary)
+#   uv run pytest            # tests
+# The API runs these scripts with PYTHON_BIN; point it at AI/.venv/bin/python.
+
+[project]
+name = "aura-finance-ml"
+version = "0.1.0"
+description = "Budget model and voice transcription scripts for the Aura Finance API"
+requires-python = "==3.12.*"
+dependencies = [
+  # budget_model_v2.pkl was pickled by scikit-learn 1.6.1 with NumPy 2.x. A pickle is only
+  # guaranteed to load in the scikit-learn version that wrote it, and predict_v2.py refuses
+  # any other version. Change this pin only together with a retrained model.
+  "scikit-learn==1.6.1",
+  "numpy>=2,<3",
+  # scikit-learn 1.6.1 predates pandas 3.
+  "pandas>=2.2,<3",
+  "joblib>=1.4",
+]
+
+[project.optional-dependencies]
+# transcribe.py. Heavy (PyTorch), so it is opt-in; torch comes from the CPU-only index below.
+voice = [
+  "openai-whisper>=20250625",
+  "torch>=2.6",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+# These are scripts, not an installable package: uv only installs the dependencies.
+package = false
+# openai-whisper requires triton (a 286 MB GPU compiler) on Linux, but only imports it for
+# CUDA tensors (whisper/timing.py). This environment is CPU-only, so it is never used.
+exclude-dependencies = ["triton"]
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
