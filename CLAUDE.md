@@ -25,18 +25,21 @@ Mark resolved findings ✅ in `docs/AUDIT.md` with the commit/PR — never delet
 | Web typecheck / lint / build | `npx tsc --noEmit -p tsconfig.app.json` · `npm run lint` · `npm run build` |
 | API dev server → port 5001 | `cd Backend && npm run dev` |
 | API typecheck / tests / build | `cd Backend && npm run typecheck` · `npm test` (Vitest; `npm run test:watch`) · `npm run build` |
-| Retrain model | `cd AI && python3 generate_training_data.py && python3 train_model_v2.py` |
+| Python env (uv, Python 3.12) | `cd AI && uv sync` (add `--extra voice` for Whisper) |
+| Python tests | `cd AI && uv run pytest` |
+| Retrain model | `cd AI && uv run python generate_training_data.py && uv run python train_model_v2.py` |
 
 ## Environment (WSL2 / Linux)
 - Node 22 (`.nvmrc`). `uuid@13` is ESM-only — older Node versions can't `require()` it.
-- Python is `python3`; there is **no** `python` binary on this machine. The API runs scripts with `PYTHON_BIN` (default `python3`).
+- System Python is `python3` (3.14) with no `python` binary and no `pip`. The ML scripts run in `AI/.venv` (uv, Python 3.12, ADR-0009); the API runs them with `PYTHON_BIN`, which must be the absolute path of `AI/.venv/bin/python` (default `python3` lacks the packages).
 - No local PostgreSQL — run it in Docker. The API needs `Backend/.env` (`DATABASE_URL`, `JWT_SECRET`, `PORT`; optional `PYTHON_BIN`).
 - The filesystem is case-sensitive: import paths must match file names exactly.
 - Line endings are LF, enforced by `.gitattributes`.
 
 ## Known blockers (until Phase 0 is done — see PROGRESS.md)
 - A fresh DB can't bootstrap: no `CREATE TABLE "User"` anywhere (RUN-01).
-- The Python packages aren't pinned or installed (RUN-03): the budget optimizer and voice input fail until P0.4.
+- Voice input needs the system `ffmpeg` binary, which isn't installed here (`sudo apt install ffmpeg`).
+- `docker` isn't reachable in this WSL distro until Docker Desktop's WSL integration is enabled for it (blocks P0.5/P0.6 verification).
 
 ## Engineering rules
 - **No shell strings.** Never `exec()` with interpolated input. Run Python only through `runPythonScript()` (`Backend/src/lib/python.ts`), or `execFile`/`spawn` with an argument array (or the ML HTTP service once it exists).
@@ -53,6 +56,7 @@ Mark resolved findings ✅ in `docs/AUDIT.md` with the commit/PR — never delet
 - **Types:** no new `any`; share types instead of re-declaring interfaces.
 - **Tests:** every bug fix ships with a regression test (Vitest, next to the code as `*.test.ts`), and you check that it fails against the old code.
 - **Libraries:** check current docs (Context7) before adding/upgrading a library; record significant choices as an ADR in `docs/adr/`.
+- **Python deps** change only through `AI/pyproject.toml` + `uv lock`. `scikit-learn` stays at the version that pickled `budget_model_v2.pkl` (1.6.1) unless the model is retrained and re-evaluated in the same change.
 
 ## Git
 - Conventional Commits (`feat:`, `fix:`, `refactor:`, `docs:`, `chore:`, `test:`), matching recent history.

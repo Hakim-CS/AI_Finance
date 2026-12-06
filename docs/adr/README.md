@@ -14,6 +14,7 @@ They show reviewers *why* the system looks the way it does, which matters as muc
 | ADR | Title | Status | Date |
 |---|---|---|---|
 | [0008](0008-test-runner-vitest.md) | Test runner: Vitest | Accepted | 2026-12-04 |
+| [0009](0009-python-environment-uv.md) | Python environment: a uv project with a lockfile | Accepted | 2026-12-06 |
 
 ## Queue
 Write these when the decision is made. The recommendations come from the 2026-12-04 audit (`docs/AUDIT.md`).

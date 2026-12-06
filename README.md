@@ -205,7 +205,8 @@ In-browser OCR for receipt scanning with a two-stage amount extraction strategy:
 ### Prerequisites
 
 - **Node.js** 18+
-- **Python** 3.9+ with pip
+- **[uv](https://docs.astral.sh/uv/)**: installs Python 3.12 and the pinned ML packages (`AI/pyproject.toml`, `AI/uv.lock`)
+- **ffmpeg**: only for voice input
 - **PostgreSQL** 15+
 
 ### 1. Clone & install
@@ -220,8 +221,8 @@ npm install
 # Backend
 cd Backend && npm install && cd ..
 
-# Python AI dependencies
-pip install scikit-learn pandas joblib openai-whisper
+# Python ML environment: Python 3.12 + pinned packages in AI/.venv
+cd AI && uv sync && cd ..   # add --extra voice for Whisper voice input (CPU-only PyTorch, ~1 GB more)
 ```
 
 ### 2. Configure environment
@@ -230,7 +231,7 @@ pip install scikit-learn pandas joblib openai-whisper
 cp Backend/.env.example Backend/.env
 ```
 
-Edit `Backend/.env` with your database credentials and a JWT secret. See [`.env.example`](Backend/.env.example) for all options.
+Edit `Backend/.env` with your database credentials and a JWT secret, and set `PYTHON_BIN` to the absolute path of `AI/.venv/bin/python`. See [`.env.example`](Backend/.env.example) for all options.
 
 ### 3. Run
 
@@ -248,8 +249,8 @@ Open `http://localhost:5173` in your browser.
 
 ```bash
 cd AI
-python generate_training_data.py   # Generate synthetic persona data
-python train_model_v2.py           # Train → budget_model_v2.pkl
+uv run python generate_training_data.py   # Generate synthetic persona data
+uv run python train_model_v2.py           # Train → budget_model_v2.pkl
 ```
 
 ---
